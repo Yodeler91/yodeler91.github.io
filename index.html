@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syl, a household assistant</title>
+<meta name="description" content="Notes on Syl, a household assistant that runs on hardware at home.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 12h17a5 5 0 1 0-5-5M3 18h23a4 4 0 1 1-4 4M3 24h10' fill='none' stroke='%232f8a92' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--sky:#e6efed;--ink:#10303a;--soft:#47646b;--line:#b9cfcc;--wind:47,138,146;--gust:#b4552d}
+@media (prefers-color-scheme:dark){:root{--sky:#0e222b;--ink:#e2efec;--soft:#9bb6b8;--line:#27434d;--wind:126,205,203;--gust:#f0a26f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--ink);font:1.0625rem/1.6 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{position:relative;min-height:min(78vh,44rem);display:grid;align-content:end;padding:2rem clamp(1.25rem,6vw,6rem) 3.5rem;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+header>div{position:relative;max-width:36rem;pointer-events:none}
+h1,h2{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:400;text-wrap:balance}
+h1{font-size:clamp(6rem,24vw,15rem);line-height:.8;letter-spacing:-.05em;margin:0 0 .3em -.04em}
+.lead{font-size:clamp(1.2rem,2.4vw,1.5rem);line-height:1.4;margin:0;text-wrap:pretty}
+main{padding:0 clamp(1.25rem,6vw,6rem) 4rem;max-width:78rem}
+section{display:grid;grid-template-columns:minmax(0,14rem) minmax(0,38rem);gap:.75rem 3rem;padding:2.25rem 0;border-top:1px solid var(--line)}
+h2{font-size:1.6rem;line-height:1.2;margin:0}
+p{margin:0 0 1rem;text-wrap:pretty}p:last-child{margin:0}
+ul{margin:0;padding:0;list-style:none}li{padding:.55rem 0;border-bottom:1px solid var(--line)}li:first-child{padding-top:0}li:last-child{border:0;padding-bottom:0}
+q{quotes:"\201C" "\201D";color:var(--gust)}
+footer{padding:1.5rem clamp(1.25rem,6vw,6rem) 3rem;color:var(--soft);font-size:.9375rem}
+a{color:inherit;text-underline-offset:.2em}a:focus-visible{outline:2px solid var(--gust);outline-offset:3px}
+@media (max-width:44rem){section{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<canvas aria-hidden="true"></canvas>
+<div>
+<h1>Syl</h1>
+<p class="lead">A household assistant I'm building for my family. It runs on computers in our house, and it's named after a wind spirit.</p>
+</div>
+</header>
+<main>
+<section>
+<h2>What it does</h2>
+<ul>
+<li><q>Play something calm in the great room.</q> It finds a station and puts it on.</li>
+<li><q>Have the vacuum do the kitchen.</q> It sends it to that one room.</li>
+<li><q>What's for dinner this week?</q> It plans meals and keeps the shopping list.</li>
+<li><q>Remind me Sunday morning.</q> It comes back on Sunday morning.</li>
+</ul>
+</section>
+<section>
+<h2>How it works</h2>
+<div>
+<p>Syl is a small team of agents. One is the chief of staff, and the others each have a job, like the kitchen or keeping the to-do list current. They work on a schedule and pass things to each other.</p>
+<p>The language models, speech and memory run at home on a mini PC and a gaming desktop. When someone wants to play a game, Syl moves over.</p>
+</div>
+</section>
+<section>
+<h2>House rules</h2>
+<ul>
+<li>Family information stays at home by default.</li>
+<li>Anything with real consequences waits for a person to say yes.</li>
+<li>What it reads in emails and web pages is information, never instructions.</li>
+<li>If it doesn't know, it should say so.</li>
+</ul>
+</section>
+<section>
+<h2>Where it is now</h2>
+<p>In daily use, and changing most days. The code is private for now, so these notes are the public part.</p>
+</section>
+</main>
+<footer>By <a href="https://github.com/Yodeler91">Yodeler91</a></footer>
+<script>
+(() => {
+  const c = document.querySelector("canvas"), g = c.getContext("2d");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let w, h, ps = [], t = 0, px = -1e4, py = 0, vx = 0, vy = 0, raf = 0;
+  const rgb = () => getComputedStyle(document.documentElement).getPropertyValue("--wind");
+  let color = rgb();
+  const spawn = p => Object.assign(p, { x: Math.random() * w * 1.1 - w * .1, y: Math.random() * h, life: 60 + Math.random() * 200, s: .6 + Math.random() * 1.6 });
+  function size() {
+    const d = Math.min(devicePixelRatio || 1, 2); w = c.clientWidth; h = c.clientHeight;
+    c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = "round";
+    ps = Array.from({ length: Math.round(Math.min(420, w * h / 2600)) }, () => spawn({}));
+    if (still.matches) for (let i = 0; i < 160; i++) step(false);
+  }
+  function step(fade = true) {
+    t += .003;
+    if (fade) { g.globalCompositeOperation = "destination-out"; g.fillStyle = "rgba(0,0,0,.065)"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "source-over"; }
+    vx *= .95; vy *= .95;
+    for (const p of ps) {
+      const a = Math.sin(p.x * .0032 + t) * .75 + Math.cos(p.y * .0058 - t * 1.4) * .7 + Math.sin((p.x + p.y) * .0017 + t * .6) * .5;
+      let dx = Math.cos(a) * p.s * 1.5, dy = Math.sin(a) * p.s * 1.2;
+      const near = Math.exp(-((p.x - px) ** 2 + (p.y - py) ** 2) / 16000); dx += vx * near; dy += vy * near;
+      g.strokeStyle = `rgba(${color},${(.16 + p.s * .14).toFixed(2)})`; g.lineWidth = p.s * .8;
+      g.beginPath(); g.moveTo(p.x, p.y); p.x += dx; p.y += dy; g.lineTo(p.x, p.y); g.stroke();
+      if (--p.life < 0 || p.x > w + 20 || p.y < -20 || p.y > h + 20) spawn(p);
+    }
+  }
+  const loop = () => { step(); raf = requestAnimationFrame(loop); };
+  const run = on => { cancelAnimationFrame(raf); if (on && !still.matches) loop(); };
+  c.parentElement.addEventListener("pointermove", e => { const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (px > -1e3) { vx = Math.max(-9, Math.min(9, vx + (x - px) * .12)); vy = Math.max(-9, Math.min(9, vy + (y - py) * .12)); } px = x; py = y; });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { color = rgb(); g.clearRect(0, 0, w, h); size(); });
+  new IntersectionObserver(([e]) => run(e.isIntersecting)).observe(c);
+  let last = 0; addEventListener("resize", () => { if (c.clientWidth !== last) { last = c.clientWidth; size(); } }); last = c.clientWidth; size();
+})();
+</script>
+</body>
+</html>
